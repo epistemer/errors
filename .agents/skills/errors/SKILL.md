@@ -12,6 +12,8 @@ go.mod; if it's newer, read the repo's CHANGELOG.md. The source is
 `https://github.com/epistemer/errors`; docs/interface.md is the full contract (locked).
 Load the `i18n` skill too: every declaration is an i18n key.
 
+Release tags this skill is written for: `v0.2.0`.
+
 ## The model
 
 - An error has **two messages, neither derived from the other.** `Error()`
