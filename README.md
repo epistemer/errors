@@ -55,7 +55,7 @@ people: order not found (errors.shop.order_not_found, 404)
 log:    checkout failed: insufficient balance
 people: checkout failed: insufficient balance (errors.checkout.failed, 409)
 log:    query orders: sql: connection is already closed
-people: @@U@@ (errors.unknown, 500)
+people: something went wrong (errors.unknown, 500)
 ```
 
 - `errors.T(ctx, err)` is the text people see; `errors.All(err)` lists one
