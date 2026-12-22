@@ -16,7 +16,7 @@ taken for you, what's next, and what's waiting on you.
   run; translations belong to whoever edits them in the running app.
 - **How it got in:** the first brief showed a second language by writing one,
   and tests copied it. Nothing looked for it: neozp's `tools/agents/check`
-  gets that check once every package is clean.
+  has that check now.
 - No change to the package or its interface.
 
 ## 2026-12-16: project skills for Claude and Gemini (docs and CI only)
