@@ -95,7 +95,7 @@ func TestErrorIgnoresEdits(t *testing.T) {
 		}
 	}
 	// The edits are there: people see them.
-	if errors.T(en, ErrOrderNotFound) != "We couldn't find that order" || errors.T(ar, ErrOrderNotFound) != "الطلب غير موجود" {
+	if errors.T(en, ErrOrderNotFound) != edited || errors.T(ar, ErrOrderNotFound) != arabic(ErrOrderNotFound) {
 		t.Error("the edits aren't in the store")
 	}
 }
@@ -128,7 +128,7 @@ func (*ptrTer) T(context.Context, ...any) string { return "never" }
 // Review 0001's changes to the interface (§10).
 func TestReviewChanges(t *testing.T) {
 	ar, _ := contexts(t)
-	const unknown = "حدث خطأ ما"
+	unknown := arabic(errors.Unknown)
 
 	t.Run("a bare Def1-Def3 isn't public", func(t *testing.T) {
 		if _, ok := any(ErrTooHigh).(i18n.Ter); ok {
@@ -148,10 +148,10 @@ func TestReviewChanges(t *testing.T) {
 	})
 
 	t.Run("typed T", func(t *testing.T) {
-		if got := ErrTooHigh.T(ar, L10nAmount, 3); got != "يجب ألا يتجاوز المبلغ 3" {
+		if got := ErrTooHigh.T(ar, L10nAmount, 3); got != arabic(ErrTooHigh, arabic(L10nAmount), 3) {
 			t.Errorf("Def2.T = %q", got)
 		}
-		if got := ErrPaymentDeclined.T(ar, ErrLowBalance); got != "رُفض الدفع: الرصيد غير كافٍ" {
+		if got := ErrPaymentDeclined.T(ar, ErrLowBalance); got != arabic(ErrPaymentDeclined, arabic(ErrLowBalance)) {
 			t.Errorf("Def1.T = %q", got)
 		}
 	})
@@ -161,7 +161,7 @@ func TestReviewChanges(t *testing.T) {
 		if got, want := err.Error(), "row 4, Amount: duplicate: sql: connection is already closed"; got != want {
 			t.Errorf("Error() = %q, want %q", got, want)
 		}
-		if got, want := errors.T(ar, err), "row 4, المبلغ: duplicate"; got != want {
+		if got, want := errors.T(ar, err), fmt.Sprintf(ErrThree.Error(), 4, arabic(L10nAmount), ErrDup.Error()); got != want {
 			t.Errorf("T = %q, want %q", got, want)
 		}
 		if errors.KindOf(err) != errors.Conflict || !errors.Is(err, ErrThree) || !errors.Is(err, ErrDup) || !errors.Is(err, sql.ErrConnDone) {
@@ -174,7 +174,7 @@ func TestReviewChanges(t *testing.T) {
 		var pt *ptrTer
 		for _, e := range []error{nil, p, pt} {
 			err := ErrPaymentDeclined.With(e)
-			if got := errors.T(ar, err); got != "رُفض الدفع: "+unknown {
+			if got := errors.T(ar, err); got != arabic(ErrPaymentDeclined, unknown) {
 				t.Errorf("With(%#v): T = %q", e, got)
 			}
 			_ = err.Error()
@@ -188,7 +188,7 @@ func TestReviewChanges(t *testing.T) {
 				t.Errorf("Public(%#v) must be nil", e)
 			}
 		}
-		if got := ErrRequired.With(nil); errors.T(ar, got) != " مطلوب" {
+		if got := ErrRequired.With(nil); errors.T(ar, got) != arabic(ErrRequired, "") {
 			t.Errorf("a nil label: T = %q", errors.T(ar, got))
 		}
 	})
