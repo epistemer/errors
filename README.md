@@ -33,8 +33,8 @@ var (
 ```
 
 Return them, wrap them, or compose them, and show them where the request
-ends. With i18n set up and a few Arabic translations in its store (the full
-program is [below](#the-quickstart-program)):
+ends. With i18n set up (the full program is
+[below](#the-quickstart-program)):
 
 ```go
 for _, err := range []error{
@@ -51,11 +51,11 @@ Output, from a real run:
 
 ```
 log:    load order 42: order not found
-people: الطلب غير موجود (errors.shop.order_not_found, 404)
+people: order not found (errors.shop.order_not_found, 404)
 log:    checkout failed: insufficient balance
-people: تعذر إتمام الطلب: الرصيد غير كافٍ (errors.checkout.failed, 409)
+people: checkout failed: insufficient balance (errors.checkout.failed, 409)
 log:    query orders: sql: connection is already closed
-people: حدث خطأ ما (errors.unknown, 500)
+people: something went wrong (errors.unknown, 500)
 ```
 
 - `errors.T(ctx, err)` is the text people see; `errors.All(err)` lists one
@@ -113,15 +113,8 @@ func main() {
 	if err := tr.Load(); err != nil {
 		log.Fatal(err)
 	}
-	// Translations are normally typed into the running app; seeded here.
-	if err := tr.CreateLocale(i18n.Locale{Code: "ar", NativeName: "العربية", RTL: true}); err == nil {
-		tr.Set("ar", "errors.shop.order_not_found", "الطلب غير موجود")
-		tr.Set("ar", "errors.wallet.low_balance", "الرصيد غير كافٍ")
-		tr.Set("ar", "errors.checkout.failed", "تعذر إتمام الطلب: %s")
-		tr.Set("ar", "errors.unknown", "حدث خطأ ما")
-	}
-	ar, _ := tr.Locale("ar")
-	ctx := i18n.WithContext(context.Background(), tr, ar)
+	// A request's locale comes from i18n's middleware; here it's the source's.
+	ctx := i18n.WithContext(context.Background(), tr, tr.Source())
 
 	for _, err := range []error{
 		fmt.Errorf("load order 42: %w", ErrOrderNotFound),

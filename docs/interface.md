@@ -338,16 +338,16 @@ The status follows the error people see, so `errors.Join(sql.ErrConnDone, ErrOrd
 
 ### 6.4 What logs and people see
 
-With the Arabic translations of §7:
+People see the text of a declaration in their language, translated or not:
 
-| The error | `Error()` | People, in Arabic | Code | Status |
+| The error | `Error()` | People see | Code | Status |
 | :---- | :---- | :---- | :---- | :---- |
-| `fmt.Errorf("load order 42: %w", ErrOrderNotFound)` | load order 42: order not found | الطلب غير موجود | `errors.shop.order_not_found` | 404 |
-| `ErrOrderNotSaved.Wrap(context.DeadlineExceeded)` | the order couldn't be saved: context deadline exceeded | تعذر حفظ الطلب | `errors.shop.order_not_saved` | 500 |
-| `fmt.Errorf("query orders: %w", sql.ErrConnDone)` | query orders: sql: connection is already closed | حدث خطأ ما | `errors.unknown` | 500 |
-| `ErrTooHigh.With(L10nAmount, 5000)` | Amount must be at most 5000 | يجب ألا يتجاوز المبلغ 5000 | `errors.form.too_high` | 400 |
-| `ErrCheckoutFailed.With(ErrPaymentDeclined.With(ErrLowBalance))` | checkout failed: payment declined: insufficient balance | تعذر إتمام الطلب: رُفض الدفع: الرصيد غير كافٍ | `errors.checkout.failed` | 409 |
-| `ErrPaymentDeclined.With(sql.ErrConnDone)` | payment declined: sql: connection is already closed | رُفض الدفع: حدث خطأ ما | `errors.payment.declined` | 500 |
+| `fmt.Errorf("load order 42: %w", ErrOrderNotFound)` | load order 42: order not found | `ErrOrderNotFound` | `errors.shop.order_not_found` | 404 |
+| `ErrOrderNotSaved.Wrap(context.DeadlineExceeded)` | the order couldn't be saved: context deadline exceeded | `ErrOrderNotSaved` | `errors.shop.order_not_saved` | 500 |
+| `fmt.Errorf("query orders: %w", sql.ErrConnDone)` | query orders: sql: connection is already closed | `Unknown` | `errors.unknown` | 500 |
+| `ErrTooHigh.With(L10nAmount, 5000)` | Amount must be at most 5000 | `ErrTooHigh`, with `L10nAmount` and 5000 in it | `errors.form.too_high` | 400 |
+| `ErrCheckoutFailed.With(ErrPaymentDeclined.With(ErrLowBalance))` | checkout failed: payment declined: insufficient balance | `ErrCheckoutFailed`, with `ErrPaymentDeclined` in it, with `ErrLowBalance` in that | `errors.checkout.failed` | 409 |
+| `ErrPaymentDeclined.With(sql.ErrConnDone)` | payment declined: sql: connection is already closed | `ErrPaymentDeclined`, with `Unknown` in it | `errors.payment.declined` | 500 |
 
 ### 6.5 A package that doesn't use declarations
 
@@ -377,6 +377,7 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/epistemer/errors"
 	"github.com/epistemer/i18n"
@@ -404,38 +405,72 @@ var (
 	ErrImportLine      = errors.Key2[int, error]("errors.import.line", "line %d: %s")
 )
 
-var arabic = map[string]string{
-	"errors.shop.order_not_found": "الطلب غير موجود",
-	"errors.shop.order_not_saved": "تعذر حفظ الطلب",
-	"errors.wallet.low_balance":   "الرصيد غير كافٍ",
-	"errors.form.required":        "%s مطلوب",
-	"errors.form.too_high":        "يجب ألا يتجاوز %[1]s %[2]d", // reordered: allowed
-	"errors.payment.declined":     "رُفض الدفع: %s",
-	"errors.checkout.failed":      "تعذر إتمام الطلب: %s",
-	"errors.import.line":          "السطر %d: %s",
-	"errors.unknown":              "حدث خطأ ما",
-	"form.amount":                 "المبلغ",
-	"form.name":                   "الاسم",
+// keyed is a declaration: an error's, or a label's.
+type keyed interface{ K() string }
+
+// arabic is a declaration's text in the tests' Arabic: its own text, each
+// Latin letter an Arabic one. The verbs stay, and args fill them. So no test
+// holds a translation that somebody wrote.
+func arabic(d keyed, args ...any) string {
+	return fmt.Sprintf(translation(d), args...)
 }
 
-// contexts returns an Arabic request, and an English one on a deployment
-// that edited one English text (a white-label edit).
+func translation(d keyed) string {
+	if d.K() == ErrTooHigh.K() {
+		return "%[2]d: %[1]s" // reordered: allowed
+	}
+	var out strings.Builder
+	verb := false
+	for _, r := range i18n.T(context.Background(), d.K()) {
+		if lower := unicode.ToLower(r); !verb && lower >= 'a' && lower <= 'z' {
+			r = arabicLetter(int(lower - 'a'))
+		}
+		verb = r == '%'
+		out.WriteRune(r)
+	}
+	return out.String()
+}
+
+// arabicLetter is the n-th letter of the Arabic block.
+func arabicLetter(n int) rune {
+	for r := rune(unicode.Arabic.R16[0].Lo); ; r++ {
+		if !unicode.Is(unicode.Arabic, r) || !unicode.IsLetter(r) {
+			continue
+		}
+		if n == 0 {
+			return r
+		}
+		n--
+	}
+}
+
+// contexts returns an Arabic request, and one in the source's language on a
+// deployment that edited one text (a white-label edit).
 func contexts(t *testing.T) (ar, en context.Context) {
 	t.Helper()
-	tr := i18ntest.New(t, i18n.Locale{Code: "en", NativeName: "English"})
-	if err := tr.CreateLocale(i18n.Locale{Code: "ar", NativeName: "العربية", RTL: true}); err != nil {
+	source := i18n.Locale{Code: "en"}
+	other := i18n.Locale{Code: "ar", RTL: true}
+	tr := i18ntest.New(t, source)
+	if err := tr.CreateLocale(other); err != nil {
 		t.Fatal(err)
 	}
-	for key, text := range arabic {
-		if err := tr.Set("ar", key, text); err != nil {
+	for _, d := range []keyed{
+		ErrOrderNotFound, ErrOrderNotSaved, ErrLowBalance, ErrRequired, ErrTooHigh,
+		ErrPaymentDeclined, ErrCheckoutFailed, ErrImportLine, errors.Unknown,
+		L10nAmount, L10nName,
+	} {
+		if err := tr.Set(other.Code, d.K(), translation(d)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := tr.Set("en", "errors.shop.order_not_found", "We couldn't find that order"); err != nil {
+	if err := tr.Set(source.Code, ErrOrderNotFound.K(), edited); err != nil {
 		t.Fatal(err)
 	}
-	return i18ntest.Context(t, tr, "ar"), i18ntest.Context(t, tr, "en")
+	return i18ntest.Context(t, tr, other.Code), i18ntest.Context(t, tr, source.Code)
 }
+
+// edited is what the deployment wrote over ErrOrderNotFound's text.
+const edited = "edited"
 
 // quotaError is public without this package's declarations: it implements
 // i18n.Ter, and Kind() for its status. It has no key.
@@ -456,43 +491,43 @@ func TestShow(t *testing.T) {
 	}{{
 		err:  fmt.Errorf("load order 42: %w", ErrOrderNotFound),
 		log:  "load order 42: order not found",
-		user: "الطلب غير موجود", code: "errors.shop.order_not_found", kind: errors.NotFound,
+		user: arabic(ErrOrderNotFound), code: "errors.shop.order_not_found", kind: errors.NotFound,
 	}, {
 		err:  ErrOrderNotSaved.Wrap(context.DeadlineExceeded),
 		log:  "the order couldn't be saved: context deadline exceeded",
-		user: "تعذر حفظ الطلب", code: "errors.shop.order_not_saved", kind: errors.Internal,
+		user: arabic(ErrOrderNotSaved), code: "errors.shop.order_not_saved", kind: errors.Internal,
 	}, {
 		err:  fmt.Errorf("query orders: %w", sql.ErrConnDone),
 		log:  "query orders: sql: connection is already closed",
-		user: "حدث خطأ ما", code: "errors.unknown", kind: errors.Internal,
+		user: arabic(errors.Unknown), code: "errors.unknown", kind: errors.Internal,
 	}, {
 		err:  ErrTooHigh.With(L10nAmount, 5000),
 		log:  "Amount must be at most 5000",
-		user: "يجب ألا يتجاوز المبلغ 5000", code: "errors.form.too_high", kind: errors.Invalid,
+		user: arabic(ErrTooHigh, arabic(L10nAmount), 5000), code: "errors.form.too_high", kind: errors.Invalid,
 	}, {
 		err:  ErrCheckoutFailed.With(ErrPaymentDeclined.With(ErrLowBalance)),
 		log:  "checkout failed: payment declined: insufficient balance",
-		user: "تعذر إتمام الطلب: رُفض الدفع: الرصيد غير كافٍ", code: "errors.checkout.failed", kind: errors.Conflict,
+		user: arabic(ErrCheckoutFailed, arabic(ErrPaymentDeclined, arabic(ErrLowBalance))), code: "errors.checkout.failed", kind: errors.Conflict,
 	}, {
 		err:  ErrPaymentDeclined.With(fmt.Errorf("debit wallet 7: %w", ErrLowBalance)),
 		log:  "payment declined: debit wallet 7: insufficient balance",
-		user: "رُفض الدفع: الرصيد غير كافٍ", code: "errors.payment.declined", kind: errors.Conflict,
+		user: arabic(ErrPaymentDeclined, arabic(ErrLowBalance)), code: "errors.payment.declined", kind: errors.Conflict,
 	}, {
 		err:  ErrPaymentDeclined.With(sql.ErrConnDone),
 		log:  "payment declined: sql: connection is already closed",
-		user: "رُفض الدفع: حدث خطأ ما", code: "errors.payment.declined", kind: errors.Internal,
+		user: arabic(ErrPaymentDeclined, arabic(errors.Unknown)), code: "errors.payment.declined", kind: errors.Internal,
 	}, {
 		err:  ErrImportLine.With(7, ErrTooHigh.With(L10nAmount, 5000)),
 		log:  "line 7: Amount must be at most 5000",
-		user: "السطر 7: يجب ألا يتجاوز المبلغ 5000", code: "errors.import.line", kind: errors.Invalid,
+		user: arabic(ErrImportLine, 7, arabic(ErrTooHigh, arabic(L10nAmount), 5000)), code: "errors.import.line", kind: errors.Invalid,
 	}, {
 		err:  ErrOrderNotSaved.Wrap(ErrOrderNotFound),
 		log:  "the order couldn't be saved: order not found",
-		user: "تعذر حفظ الطلب", code: "errors.shop.order_not_saved", kind: errors.Internal,
+		user: arabic(ErrOrderNotSaved), code: "errors.shop.order_not_saved", kind: errors.Internal,
 	}, {
 		err:  fmt.Errorf("transfer: %w", quotaError{limit: 300}),
 		log:  "transfer: quota of 300 exceeded",
-		user: "يجب ألا يتجاوز المبلغ 300", code: "", kind: errors.RateLimited,
+		user: arabic(ErrTooHigh, arabic(L10nAmount), 300), code: "", kind: errors.RateLimited,
 	}}
 	for _, tt := range tests {
 		t.Run(tt.log, func(t *testing.T) {
@@ -550,19 +585,19 @@ func TestAll(t *testing.T) {
 		name: "a form: one message per branch",
 		err: fmt.Errorf("validate order: %w", errors.Join(
 			ErrRequired.With(L10nName), ErrTooHigh.With(L10nAmount, 5000))),
-		want: []string{"الاسم مطلوب", "يجب ألا يتجاوز المبلغ 5000"},
+		want: []string{arabic(ErrRequired, arabic(L10nName)), arabic(ErrTooHigh, arabic(L10nAmount), 5000)},
 	}, {
 		name: "a composed error is one message",
 		err:  ErrCheckoutFailed.With(ErrPaymentDeclined.With(ErrLowBalance)),
-		want: []string{"تعذر إتمام الطلب: رُفض الدفع: الرصيد غير كافٍ"},
+		want: []string{arabic(ErrCheckoutFailed, arabic(ErrPaymentDeclined, arabic(ErrLowBalance)))},
 	}, {
 		name: "Wrap hides a public cause",
 		err:  ErrOrderNotSaved.Wrap(ErrOrderNotFound),
-		want: []string{"تعذر حفظ الطلب"},
+		want: []string{arabic(ErrOrderNotSaved)},
 	}, {
 		name: "two %w make siblings",
 		err:  fmt.Errorf("%w: %w", ErrOrderNotSaved, ErrOrderNotFound),
-		want: []string{"تعذر حفظ الطلب", "الطلب غير موجود"},
+		want: []string{arabic(ErrOrderNotSaved), arabic(ErrOrderNotFound)},
 	}, {
 		name: "nothing public",
 		err:  fmt.Errorf("query: %w", sql.ErrConnDone),
@@ -584,7 +619,7 @@ func TestAll(t *testing.T) {
 func TestWhiteLabel(t *testing.T) {
 	_, en := contexts(t)
 	err := fmt.Errorf("load order 42: %w", ErrOrderNotFound)
-	if got, want := errors.T(en, err), "We couldn't find that order"; got != want {
+	if got, want := errors.T(en, err), edited; got != want {
 		t.Errorf("T = %q, want the deployment's edit %q", got, want)
 	}
 	if got, want := err.Error(), "load order 42: order not found"; got != want {

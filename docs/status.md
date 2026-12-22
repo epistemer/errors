@@ -3,6 +3,22 @@
 Newest first. Every working session adds an entry: what landed, the decisions
 taken for you, what's next, and what's waiting on you.
 
+## 2026-12-22: no Arabic written in the repository (tests and docs only)
+
+- **Asked by you:** no Arabic letter in the code, and the English written
+  beside one goes with it (2026-12-22). 107 lines had some: the acceptance
+  tests, their copies in interface.md and brief.md, the README's quickstart.
+- **Landed:** the tests' Arabic is made from the declarations: each Latin
+  letter of a declared text becomes an Arabic one, and the verbs stay
+  (`arabic` in `acceptance_test.go`). An expected text names declarations,
+  not words. `ErrTooHigh`'s keeps its verbs in another order, as before.
+- **The quickstart** shows its texts in the source's language, from a real
+  run; translations belong to whoever edits them in the running app.
+- **How it got in:** the first brief showed a second language by writing one,
+  and tests copied it. Nothing looked for it: neozp's `tools/agents/check`
+  gets that check once every package is clean.
+- No change to the package or its interface.
+
 ## 2026-12-16: project skills for Claude and Gemini (docs and CI only)
 
 - **Asked by you:** "Add skills to the repos" (2026-12-16): the neozp skills
@@ -137,7 +153,7 @@ taken for you, what's next, and what's waiting on you.
   - Review finding 2, the biggest: `Def1`–`Def3` take a typed
     `T(ctx, a A, …)` and are not `i18n.Ter`s. A declaration returned without
     `.With` then shows people `Unknown` instead of its raw verbs (the spike
-    showed `يجب ألا يتجاوز %[1]s %[2]d` before the change).
+    showed `%s must be at most %d` before the change).
   - A nil or nil pointer counts as nil; a nil `error` argument fills its
     slot with `Unknown`; a repeated or unknown `Kind` panics.
   - M0.1 done here rather than by Gemini: it was a copy of models' files.
