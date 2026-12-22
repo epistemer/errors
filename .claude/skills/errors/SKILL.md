@@ -129,7 +129,7 @@ Use `i18ntest` (see the i18n skill): declare keys at package level in test
 files, set translations, and check both `err.Error()` and
 `errors.T(ctx, err)`. A deployment's edits change `T`, never `Error()`.
 
-## Out of v0.1.0
+## Not in v0.2.0
 
 Field paths on errors, stack traces, an HTTP writer, inner codes in API
 bodies, plurals and locale-aware numbers in arguments, and a vet check for a
@@ -157,7 +157,10 @@ brief.
 
 This file lives in errors's repository at `.claude/skills/errors/SKILL.md`
 (https://github.com/epistemer/errors), with an identical copy for agy at
-`.agents/skills/errors/SKILL.md`. When the public API changes, update this file
-in the same pull request, bump the "Written for" line, and copy it over the
-`.agents` copy; CI fails when the copies differ. Apps vendor
+`.agents/skills/errors/SKILL.md`. When the exported API changes, update this file
+in the same pull request and copy it over the `.agents` copy. When you
+prepare a release, bump the "Written for" line and add the new tag to the
+line "Release tags this skill is written for:". CI (neozp's
+`tools/agents/check`) fails when the copies differ, when the API changed but
+this file didn't, and when a release or a pushed tag isn't on that line. Apps vendor
 it with neozp's `tools/skills/sync`.
