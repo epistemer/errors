@@ -10,30 +10,24 @@
 ## Context
 
 neozp needs errors that people can read in their own language, and that
-developers can still wrap, test and log. zp, the system neozp replaces,
-shows why the obvious design fails. Its numbers (counts only; zp is private):
+developers can still wrap, test and log. The obvious design looks
+`err.Error()` up in a table that maps each message to an i18n key, and it
+fails:
 
-- 454 `errors.New` sentinels, about half declared in templ files next to the
-  forms that use them. A generator finds them in the AST and writes a
-  registry that maps each message to an i18n key, deduplicated by message
-  (about 400 remain). `errors.T(ctx, err)` looks `err.Error()` up in that
-  registry.
 - `Error()` is the developers' message and wrapping changes it, so a wrapped
-  error rendered as "unknown error occurred". The code adapted by giving up
-  wrapping:
-  - the service layer has no `fmt.Errorf` at all, and about 280 sites log
-    the cause and return a generic sentinel in its place;
-  - the database layer logs the driver's error and returns a sentinel, so
-    nothing above it can test for `context.Canceled`;
-  - 80 API handlers return `err.Error()`, so clients get English, internals
-    included, whatever language they ask for;
-  - every handler picks its HTTP status with its own `errors.Is` checks (37
-    in all).
-- A stub that implemented both `error` and `i18n.Ter` failed from the other
+  error is no longer found and shows as an unknown one. Code adapts by giving
+  up wrapping:
+  - a function logs the cause and returns a generic sentinel in its place;
+  - a sentinel that replaces the driver's error leaves nothing above it that
+    can test for `context.Canceled`;
+  - an API that returns `err.Error()` answers in English, internals included,
+    whatever language the client asks for;
+  - every handler picks its HTTP status with its own `errors.Is` checks.
+- A type that implements both `error` and `i18n.Ter` fails from the other
   side: `fmt.Errorf("…: %w", e)` returns a `*fmt.wrapError`, which isn't a
   `Ter`.
-- One message could never contain another, so "checkout failed: insufficient
-  balance" couldn't be translated as a whole.
+- One message can never contain another, so "checkout failed: insufficient
+  balance" can't be translated as a whole.
 
 Constraints: the standard library's wrapping (`%w`, two `%w`s,
 `errors.Join`) and third-party wrappers must keep working unchanged; i18n
@@ -42,7 +36,7 @@ deployments edit text in the running app (white-labeling).
 
 ## Options
 
-1. **Translate `Error()`** (zp's way): look the developer's text up in a
+1. **Translate `Error()`**: look the developer's text up in a
    registry. Breaks as soon as anything wraps, needs a generator, and makes
    log text and user text the same string. Rejected: it is the problem.
 2. **Translatable wrappers**: every wrapper implements `Ter` and builds the
@@ -92,5 +86,5 @@ HTTP status that follows the error people see. The full contract is
 - i18n gains an amendment (interface §9) so labels passed as arguments
   render in the request's locale. This package prepares its own arguments
   and doesn't wait for it.
-- zp's migration is a later, separate session (brief §11); it keeps its keys
-  so its translations carry over.
+- An app that moves its sentinels over (brief §11) keeps the keys it has, so
+  its translations carry over.

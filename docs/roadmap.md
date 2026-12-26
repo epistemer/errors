@@ -43,8 +43,8 @@
 3. If the behaviour differs from interface.md, that document is amended in
    the same PR.
 4. A new dependency needs an ADR. The module depends on i18n only.
-5. Nothing of zp's names enters the repository: tests and examples use a toy
-   shop.
+5. The repository is public: tests and examples use a toy shop, never a
+   private app's names or details.
 
 ---
 

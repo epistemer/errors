@@ -1,6 +1,6 @@
 ---
 name: errors
-description: How to use errors (github.com/epistemer/errors), neozp's error package, whose errors carry two messages, Error() for logs and T(ctx) for people through i18n. Use it when declaring errors people see (errors.Key, Key1–Key3 with typed arguments and kinds), returning, wrapping or composing them (With, Wrap, fmt.Errorf, Join), showing them in templ or an API (errors.T, All, Public, KindOf and HTTP statuses), writing a public error type without declarations, testing messages with i18ntest, or moving zp's errors over.
+description: How to use errors (github.com/epistemer/errors), neozp's error package, whose errors carry two messages, Error() for logs and T(ctx) for people through i18n. Use it when declaring errors people see (errors.Key, Key1–Key3 with typed arguments and kinds), returning, wrapping or composing them (With, Wrap, fmt.Errorf, Join), showing them in templ or an API (errors.T, All, Public, KindOf and HTTP statuses), writing a public error type without declarations, testing messages with i18ntest, or moving an app's errors over.
 ---
 
 # Using errors
@@ -135,15 +135,13 @@ Field paths on errors, stack traces, an HTTP writer, inner codes in API
 bodies, plurals and locale-aware numbers in arguments, and a vet check for a
 bare `Def1`–`Def3`.
 
-## Moving zp over (later, its own session)
+## Moving an app's sentinels over
 
-Each sentinel becomes `errors.Key("errors.Err<Name>", "<message>")` with
-the key zp's registry gives its message, so translations carry over;
-variables sharing a key must agree on its kind. Kinds replace the handlers'
-status checks; "log and return ErrUnknown" becomes `Wrap`; `err.Error()`
-in API handlers becomes a helper like the one above. zp's
-`errors.Unknown` key gives way to `errors.unknown`. Details: the repo's
-docs/brief.md §11.
+Each sentinel people see becomes a `Key` declaration. One whose text already
+has a key keeps it, so translations carry over; variables sharing a key must
+agree on its kind. Kinds replace the handlers' status checks; "log and return
+a generic error" becomes `Wrap`; `err.Error()` in API handlers becomes a
+helper like the one above. Details: the repo's docs/brief.md §11.
 
 ## Working with Gemini (agy)
 

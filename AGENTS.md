@@ -14,9 +14,8 @@ neozp's error package: errors with two messages, `Error()` for logs and
   is epistemer's; the interface was locked by epistemer on 2026-11-14.
 - Load the `i18n` skill before touching anything that declares or renders a
   key.
-- zp (`/home/epistemer/zp`) is private and read-only. Keep its names out of
-  this repository, which is public: examples and tests use a toy shop.
-  Counts and shapes are fine.
+- This repository is public: examples and tests use a toy shop, never a
+  private app's names or details.
 - Inside the package, import the standard library's errors as `stderrors`.
 - Every working session adds an entry to docs/status.md.
 

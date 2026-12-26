@@ -1,6 +1,6 @@
 # neozp `errors`: design brief
 
-> Written on 2026-11-14 in a design session with epistemer, for the Claude Code session that starts `github.com/epistemer/errors`. epistemer accepted the design that day, including composed messages, which zp never supported. Decisions marked **(Claude)** were settled while writing this brief and can be overturned before the interface is locked. zp appears only as counts and shapes, so this file can be committed as `docs/brief.md`.
+> Written on 2026-11-14 in a design session with epistemer, for the Claude Code session that starts `github.com/epistemer/errors`. epistemer accepted the design that day, including composed messages. Decisions marked **(Claude)** were settled while writing this brief and can be overturned before the interface is locked.
 
 ## 0. How to use this brief
 
@@ -11,20 +11,20 @@ This is neozp's fifth package, after cfgx, i18n, genx and models. The repository
 3. Write the design records from this brief: ADR 0001 from §§1–5, `docs/interface.md` from §§3–7 for epistemer to lock, and the roadmap from §12. Commit this file as `docs/brief.md`.
 4. Build in the roadmap's order. §7 holds the acceptance tests; §8 has checked sketches of the subtle parts.
 5. Ownership is epistemer's to grant when the work starts; the terms would be models' `docs/ownership.md`. Every working session adds an entry to `docs/status.md`.
-6. zp is private and read-only. Keep its names out of this public repository: the examples use a toy shop like models' fixtures. Counts and shapes are fine.
+6. This repository is public: examples and tests use a toy shop like models' fixtures, never a private app's names or details.
 
-## 1. The problem zp couldn't solve
+## 1. The problem
 
-zp has 454 `errors.New` sentinels, about half of them declared in templ files next to the forms that use them. A generator (`gen/error`) finds them in the AST and writes a registry that maps each message to an i18n key, deduplicated by message (about 400 remain). `errors.T(ctx, err)` looks up `err.Error()` in that registry.
+The obvious way to translate errors declares them with `errors.New` and looks `err.Error()` up in a table that maps each message to an i18n key.
 
-`Error()` is the developers' message, and wrapping changes it, so a wrapped error rendered as "unknown error occurred". The code adapted by giving up wrapping:
+`Error()` is the developers' message, and wrapping changes it, so a wrapped error is no longer found and shows as an unknown one. Code adapts by giving up wrapping:
 
-- The service layer has no `fmt.Errorf` at all, and about 280 `return ErrUnknown` right after a `logrus.WithError(...)`: every site logs the cause and drops it.
-- The database layer logs the driver's error and returns a sentinel in its place, so nothing above it can test for `context.Canceled`.
-- API handlers return `err.Error()` (80 sites): clients get English whatever language they ask for, internals included.
-- Every handler picks its HTTP status with its own `errors.Is` checks (37 in all).
-- A stub that implemented both `error` and `i18n.Ter` failed from the other side: `fmt.Errorf("…: %w", e)` returns a `*fmt.wrapError`, which isn't a `Ter`.
-- One message could never contain another, so a sentence like "checkout failed: insufficient balance" couldn't be translated as a whole.
+- A function logs the cause, drops it and returns a generic sentinel.
+- A sentinel that replaces the driver's error leaves nothing above it that can test for `context.Canceled`.
+- An API that returns `err.Error()` answers in English whatever language the client asks for, internals included.
+- Every handler picks its HTTP status with its own `errors.Is` checks.
+- A type that implements both `error` and `i18n.Ter` fails from the other side: `fmt.Errorf("…: %w", e)` returns a `*fmt.wrapError`, which isn't a `Ter`.
+- One message can never contain another, so a sentence like "checkout failed: insufficient balance" can't be translated as a whole.
 
 ## 2. The idea
 
@@ -51,7 +51,7 @@ A message that should contain another says so: its text has a slot, and the inne
 | D8 | Fallback | `Unknown`, a key like any other, so deployments can edit it. It also fills a slot whose error has no public part. **(Claude: the slot)** |
 | D9 | Identity | An occurrence `Is` its declaration, through any wrapping (§5.6) |
 | D10 | Kinds and status | Optional on a declaration. The status follows the error people see. A declaration without a kind takes the kind of its first error argument, else `Internal` (§5.7). **(Claude: that inheritance, and the eight kinds)** |
-| D11 | Keys | Permanent: renaming one orphans its translations. New apps use `errors.<area>.<name>`. zp keeps its `errors.Err<Name>` keys, so its translations carry over |
+| D11 | Keys | Permanent: renaming one orphans its translations. New apps use `errors.<area>.<name>`. An app that moves over keeps the keys it has, so its translations carry over |
 | D12 | Meta | A declaration's kind and argument types are its i18n meta, so `Load` refuses one key with two meanings (§5.9). **(Claude)** |
 | D13 | Package | `github.com/epistemer/errors`, package `errors`: a superset of the standard library's, so it replaces that import. Depends on i18n only. MIT |
 | D14 | Style of texts | Like Go error strings: lowercase, no final period, so they compose in both messages. Capitalizing a message shown alone is the UI's job, e.g. CSS `::first-letter`. **(Claude)** |
@@ -295,7 +295,7 @@ func validate(name string, amount int) error {
 
 ### 6.3 Showing
 
-In templ, as zp writes it today:
+In templ:
 
 ```
 templ InputErr(err error) {
@@ -937,18 +937,17 @@ i18n's interface §5.2 gains one rule, recorded in its §13:
 - Plural forms and locale-aware numbers in arguments, which are on i18n's roadmap.
 - A vet check for a `Def1`–`Def3` returned without its arguments.
 
-## 11. zp: what changes
+## 11. Moving an app's sentinels over
 
-For zp's own session, later. Nothing in this repository touches zp.
+Moving an existing app onto neozp is out of scope here. An app that does it later follows these steps:
 
-- Each of the 454 declarations becomes `errors.Key("errors.Err<Name>", "<message>")`, with the key zp's generated registry gives its message. The registry deduplicated by message, and the variable whose name sorts first gave the key, so variables that share a message share a key, and the translations in zp's store carry over. Variables that share a key must agree on its kind (§5.9).
-- Kinds go where handlers map statuses today (the 37 `errors.Is` checks).
-- `gen/error` and the generated registry go away. neozp's i18n already has no error registry.
-- The ~280 sites that log and return `ErrUnknown` return `Wrap` or `fmt.Errorf` instead, and the request's end logs once.
-- The database layer keeps the driver's error as a cause.
-- The 80 `err.Error()` in API handlers become a helper like §6.3's.
-- The five `errors.T(ctx, err)` call sites (alerts, input errors, the 404 and 500 pages, flash messages) keep their shape.
-- zp's `errors.Unknown` key ("unknown error occurred") gives way to `errors.unknown`. i18n can't rename keys yet, so its translations are entered again.
+- Each sentinel people see becomes an `errors.Key` declaration. One whose text already has an i18n key keeps that key, so its translations carry over. Variables that share a key must agree on its kind (§5.9).
+- Kinds go where handlers map statuses with `errors.Is` checks.
+- A table from messages to keys, and whatever generates it, goes away.
+- Code that logs a cause and returns a generic sentinel returns `Wrap` or `fmt.Errorf` instead, and the request's end logs once.
+- Code that calls the database keeps the driver's error as a cause.
+- `err.Error()` in API handlers becomes a helper like §6.3's.
+- `errors.unknown` replaces the app's own fallback message. i18n can't rename keys yet, so its translations are entered again.
 
 ## 12. Roadmap to v0.1.0
 
