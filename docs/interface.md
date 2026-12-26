@@ -44,7 +44,7 @@ library's `errors` import in neozp apps. It depends on
 | D8 | Fallback | `Unknown`, a key like any other, so deployments can edit it. It also fills a slot whose error has no public part. **(Claude: the slot)** |
 | D9 | Identity | An occurrence `Is` its declaration, through any wrapping (§5.6) |
 | D10 | Kinds and status | Optional on a declaration. The status follows the error people see. A declaration without a kind takes the kind of its first error argument, else `Internal` (§5.7). **(Claude: that inheritance, and the eight kinds)** |
-| D11 | Keys | Permanent: renaming one orphans its translations. New apps use `errors.<area>.<name>`. zp keeps its `errors.Err<Name>` keys, so its translations carry over |
+| D11 | Keys | Permanent: renaming one orphans its translations. New apps use `errors.<area>.<name>`. An app that moves over keeps the keys it has, so its translations carry over |
 | D12 | Meta | A declaration's kind and argument types are its i18n meta, so `Load` refuses one key with two meanings (§5.9). **(Claude)** |
 | D13 | Package | `github.com/epistemer/errors`, package `errors`: a superset of the standard library's, so it replaces that import. Depends on i18n only. MIT |
 | D14 | Style of texts | Like Go error strings: lowercase, no final period, so they compose in both messages. Capitalizing a message shown alone is the UI's job, e.g. CSS `::first-letter`. **(Claude)** |
@@ -296,7 +296,7 @@ func validate(name string, amount int) error {
 
 ### 6.3 Showing
 
-In templ, as zp writes it today:
+In templ:
 
 ```
 templ InputErr(err error) {

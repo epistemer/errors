@@ -65,8 +65,8 @@ taken for you, what's next, and what's waiting on you.
 - **Skills:** the `errors` skill names both i18n versions and says a
   wrapped error passed to a plain i18n key still prints `Error()`; the
   `i18n` skill's note on errors was corrected to say the same.
-- **Next:** nothing on the roadmap. `v1.0.0` waits for zp's business code
-  to run on errors (brief §11), in zp's own session.
+- **Next:** nothing on the roadmap. `v1.0.0` waits for an app that runs
+  on errors.
 - **Waiting on you:** nothing.
 
 ## 2026-11-14: v0.1.0 (M3.3)
@@ -77,8 +77,8 @@ taken for you, what's next, and what's waiting on you.
   against it.
 - **Decided for you:** nothing.
 - **Next:** the i18n amendment (interface §9), in i18n's repository under
-  its terms; its text comes back to you there. Then `v1.0.0` waits for zp's
-  business code to run on it (brief §11).
+  its terms; its text comes back to you there. Then `v1.0.0` waits for an
+  app that runs on it.
 - **Waiting on you:** nothing. GitHub auto-merge is off for this repository;
   merges wait for CI and are done by hand, which works.
 
